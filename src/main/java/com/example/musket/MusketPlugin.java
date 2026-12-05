@@ -150,12 +150,52 @@ public class MusketPlugin extends JavaPlugin implements Listener {
 
     // ================== КОМАНДА /musket ==================
 
-    @Override
+        @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) return true;
-        if (!player.hasPermission("musket.give")) return true;
 
-        player.getInventory().addItem(createMusket());
+        // ================= КОМАНДА /MUSKET =================
+        if (label.equalsIgnoreCase("musket")) {
+            if (!player.hasPermission("musket.give")) {
+                player.sendMessage(Component.text("Нет прав.", NamedTextColor.RED));
+                return true;
+            }
+            ItemStack musket = new ItemStack(Material.CROSSBOW);
+            CrossbowMeta meta = (CrossbowMeta) musket.getItemMeta();
+            meta.displayName(Component.text("Кремнёвый мушкет", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
+            meta.setItemModel(new NamespacedKey("musket", "flint_musket"));
+            meta.getPersistentDataContainer().set(musketKey, PersistentDataType.BYTE, (byte) 1);
+            meta.getPersistentDataContainer().set(powderKey, PersistentDataType.BYTE, (byte) 0);
+            meta.getPersistentDataContainer().set(bulletKey, PersistentDataType.BYTE, (byte) 0);
+            musket.setItemMeta(meta);
+            player.getInventory().addItem(musket);
+            player.sendMessage(Component.text("🔫 Ты получил Кремнёвый мушкет!", NamedTextColor.GRAY));
+            return true;
+        }
+
+        // ================= КОМАНДА /HYDRA =================
+        if (label.equalsIgnoreCase("hydra")) {
+            if (!player.hasPermission("musket.hydra")) {
+                player.sendMessage(Component.text("Нет прав.", NamedTextColor.RED));
+                return true;
+            }
+            ItemStack rocket = new ItemStack(Material.FIREWORK_ROCKET);
+            FireworkMeta meta = (FireworkMeta) rocket.getItemMeta();
+            meta.displayName(Component.text("Ракета Hydra 70", NamedTextColor.DARK_RED).decoration(TextDecoration.ITALIC, false));
+            
+            // Добавляем стандартный эффект (чтобы игра не ругалась, мы его перезапишем)
+            FireworkEffect effect = FireworkEffect.builder().withColor(Color.RED).with(FireworkEffect.Type.BALL).build();
+            meta.addEffect(effect);
+            
+            // Ставим метку
+            meta.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
+            
+            rocket.setItemMeta(meta);
+            player.getInventory().addItem(rocket);
+            player.sendMessage(Component.text("🚀 Ты получил Ракету Hydra 70!", NamedTextColor.DARK_RED));
+            return true;
+        }
+
         return true;
     }
 
