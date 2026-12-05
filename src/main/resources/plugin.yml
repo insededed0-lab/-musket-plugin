@@ -3,13 +3,9 @@ version: ${project.version}
 main: com.example.musket.MusketPlugin
 api-version: '1.21'
 author: You
-description: Плагин Мушкет
+description: Кремнёвый мушкет и Ракета Hydra 70
+
 commands:
-  musket:
-    description: Выдать мушкет
-    usage: /musket
-    permission: musket.give
-    commands:
   musket:
     description: Выдать мушкет
     usage: /musket
@@ -25,8 +21,4 @@ permissions:
     default: op
   musket.hydra:
     description: Разрешение на получение ракеты
-    default: op
-permissions:
-  musket.give:
-    description: Разрешение на получение мушкета
     default: op
