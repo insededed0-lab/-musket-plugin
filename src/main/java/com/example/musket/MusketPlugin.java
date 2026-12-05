@@ -44,6 +44,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
 
         getServer().getPluginManager().registerEvents(this, this);
 
+        // Таймер перезарядки и ActionBar
         new BukkitRunnable() {
             @Override
             public void run() {
@@ -68,7 +69,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) return true;
 
-        // КОМАНДА /MUSKET
+        // ================= КОМАНДА /MUSKET =================
         if (label.equalsIgnoreCase("musket")) {
             if (!player.hasPermission("musket.give")) return true;
             ItemStack musket = new ItemStack(Material.CROSSBOW);
@@ -78,10 +79,11 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             meta.getPersistentDataContainer().set(musketKey, PersistentDataType.BYTE, (byte) 1);
             musket.setItemMeta(meta);
             player.getInventory().addItem(musket);
+            player.sendMessage(Component.text("🔫 Ты получил Кремнёвый мушкет!", NamedTextColor.GRAY));
             return true;
         }
 
-        // КОМАНДА /HYDRA
+        // ================= КОМАНДА /HYDRA =================
         if (label.equalsIgnoreCase("hydra")) {
             if (!player.hasPermission("musket.hydra")) return true;
             
@@ -89,13 +91,11 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             FireworkMeta meta = (FireworkMeta) rocket.getItemMeta();
             meta.displayName(Component.text("Ракета Hydra 70", NamedTextColor.DARK_RED).decoration(TextDecoration.ITALIC, false));
             
-            // Эффект нужен, чтобы игра позволила запустить фейерверк
             FireworkEffect effect = FireworkEffect.builder().withColor(Color.RED).with(FireworkEffect.Type.BALL).build();
             meta.addEffect(effect);
-            
             meta.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
-            rocket.setItemMeta(meta);
             
+            rocket.setItemMeta(meta);
             player.getInventory().addItem(rocket);
             player.sendMessage(Component.text("🚀 Ты получил Ракету Hydra 70!", NamedTextColor.DARK_RED));
             return true;
@@ -120,7 +120,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                 byte powderLoaded = meta.getPersistentDataContainer().getOrDefault(powderKey, PersistentDataType.BYTE, (byte) 0);
                 byte bulletLoaded = meta.getPersistentDataContainer().getOrDefault(bulletKey, PersistentDataType.BYTE, (byte) 0);
 
-                // Зарядка пороха
                 if (offHand != null && offHand.getType() == Material.GUNPOWDER && powderLoaded == 0) {
                     meta.getPersistentDataContainer().set(powderKey, PersistentDataType.BYTE, (byte) 1);
                     hand.setItemMeta(meta);
@@ -131,7 +130,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                     return;
                 }
 
-                // Зарядка пули
                 if (offHand != null && offHand.getType() == Material.IRON_NUGGET && powderLoaded == 1 && bulletLoaded == 0) {
                     meta.getPersistentDataContainer().set(bulletKey, PersistentDataType.BYTE, (byte) 1);
                     hand.setItemMeta(meta);
@@ -148,7 +146,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                     return;
                 }
 
-                // Выстрел
                 Long reloadEnd = reloadMap.get(player.getUniqueId());
                 if (reloadEnd != null && System.currentTimeMillis() < reloadEnd) {
                     player.sendActionBar(Component.text("⏳ Перезарядка...", NamedTextColor.RED));
@@ -213,7 +210,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                 
                 firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
 
-                // Шлейф дыма и огня
+                // Шлейф дыма и огня при полёте
                 new BukkitRunnable() {
                     @Override
                     public void run() {
@@ -244,7 +241,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         World world = loc.getWorld();
         firework.remove();
 
-        // Взрыв (1.0f - самый слабый, чтобы только чуть-чуть поломать блоки)
+        // Взрыв (слабый)
         world.createExplosion(loc, 1.0f, false, true);
 
         // Огонь (75% шанс)
@@ -271,10 +268,31 @@ public class MusketPlugin extends JavaPlugin implements Listener {
 
         // Эффекты взрыва
         world.spawnParticle(Particle.EXPLOSION, loc, 1, 0, 0, 0, 0);
-        world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 50, 1.5, 1.5, 1.5, 0.1);
-        world.spawnParticle(Particle.LARGE_SMOKE, loc, 30, 1.0, 1.0, 1.0, 0.1);
-        world.spawnParticle(Particle.SMOKE, loc, 40, 1.0, 1.0, 1.0, 0.1);
-        
+
+        // Анимация "Гриба" (4 блока вверх)
+        new BukkitRunnable() {
+            int ticks = 0;
+            @Override
+            public void run() {
+                if (ticks >= 10) {
+                    this.cancel();
+                    return;
+                }
+                double height = 0.5 + (ticks * 0.4);
+                Location smokeLoc = loc.clone().add(0, height, 0);
+                double spread = 1.0 + (ticks * 0.3);
+                
+                world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, smokeLoc, 15, spread, 0.2, spread, 0.02);
+                world.spawnParticle(Particle.LARGE_SMOKE, smokeLoc, 10, spread, 0.2, spread, 0.05);
+                world.spawnParticle(Particle.SMOKE, smokeLoc, 20, spread, 0.2, spread, 0.05);
+                
+                if (ticks < 4) {
+                    world.spawnParticle(Particle.FLAME, loc.clone().add(0, 0.5, 0), 10, 0.5, 0.2, 0.5, 0.05);
+                }
+                ticks++;
+            }
+        }.runTaskTimer(this, 0L, 1L);
+
         world.playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 3.0f, 0.8f);
     }
 }
