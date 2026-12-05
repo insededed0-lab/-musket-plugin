@@ -9,6 +9,23 @@ commands:
     description: Выдать мушкет
     usage: /musket
     permission: musket.give
+    commands:
+  musket:
+    description: Выдать мушкет
+    usage: /musket
+    permission: musket.give
+  hydra:
+    description: Выдать ракету Hydra 70
+    usage: /hydra
+    permission: musket.hydra
+
+permissions:
+  musket.give:
+    description: Разрешение на получение мушкета
+    default: op
+  musket.hydra:
+    description: Разрешение на получение ракеты
+    default: op
 permissions:
   musket.give:
     description: Разрешение на получение мушкета
