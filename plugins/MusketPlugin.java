@@ -1,3 +1,4 @@
+
 package com.example.musket;
 
 import net.kyori.adventure.text.Component;
@@ -73,8 +74,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) return true;
 
-        // Команда выдачи мушкета
-        if (command.getName().equalsIgnoreCase("musket")) {
+        if (label.equalsIgnoreCase("musket")) {
             if (!player.hasPermission("musket.give")) return true;
             ItemStack musket = new ItemStack(Material.CROSSBOW);
             CrossbowMeta meta = (CrossbowMeta) musket.getItemMeta();
@@ -85,28 +85,23 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             meta.getPersistentDataContainer().set(bulletKey, PersistentDataType.BYTE, (byte) 0);
             musket.setItemMeta(meta);
             player.getInventory().addItem(musket);
-            player.sendMessage(Component.text("🔫 Ты получил Кремнёвый мушкет!", NamedTextColor.GRAY));
             return true;
         }
 
-        // Команда выдачи ракеты Hydra 70
-        if (command.getName().equalsIgnoreCase("hydra")) {
+        if (label.equalsIgnoreCase("hydra")) {
             if (!player.hasPermission("musket.hydra")) return true;
             
             ItemStack rocket = new ItemStack(Material.FIREWORK_ROCKET);
             FireworkMeta meta = (FireworkMeta) rocket.getItemMeta();
-            
-            // Делаем её красивой и уникальной
             meta.displayName(Component.text("Ракета Hydra 70", NamedTextColor.DARK_RED).decoration(TextDecoration.ITALIC, false));
             
-            // Добавляем стандартный эффект взрыва, чтобы игра не ругалась, но в коде мы его перезапишем
+            // Оставляем эффект, чтобы игра поняла, что это взрывной фейерверк
             FireworkEffect effect = FireworkEffect.builder()
                     .withColor(Color.RED)
-                    .with(FireworkEffect.Type.BALL)
+                    .with(FireworkEffect.Type.BURST)
                     .build();
             meta.addEffect(effect);
             
-            // Вешаем нашу метку (PDC)
             meta.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
             
             rocket.setItemMeta(meta);
@@ -135,7 +130,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                 byte powderLoaded = meta.getPersistentDataContainer().getOrDefault(powderKey, PersistentDataType.BYTE, (byte) 0);
                 byte bulletLoaded = meta.getPersistentDataContainer().getOrDefault(bulletKey, PersistentDataType.BYTE, (byte) 0);
 
-                // Зарядка пороха
                 if (offHand != null && offHand.getType() == Material.GUNPOWDER && powderLoaded == 0) {
                     meta.getPersistentDataContainer().set(powderKey, PersistentDataType.BYTE, (byte) 1);
                     hand.setItemMeta(meta);
@@ -146,7 +140,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                     return;
                 }
 
-                // Зарядка пули
                 if (offHand != null && offHand.getType() == Material.IRON_NUGGET && powderLoaded == 1 && bulletLoaded == 0) {
                     meta.getPersistentDataContainer().set(bulletKey, PersistentDataType.BYTE, (byte) 1);
                     hand.setItemMeta(meta);
@@ -163,7 +156,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                     return;
                 }
 
-                // Выстрел
                 Long reloadEnd = reloadMap.get(player.getUniqueId());
                 if (reloadEnd != null && System.currentTimeMillis() < reloadEnd) {
                     player.sendActionBar(Component.text("⏳ Перезарядка...", NamedTextColor.RED));
@@ -210,26 +202,23 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    // Перехватываем запуск ракеты из арбалета
     @EventHandler
     public void onProjectileLaunch(ProjectileLaunchEvent event) {
         if (!(event.getEntity() instanceof Firework firework)) return;
         if (!(firework.getShooter() instanceof Player player)) return;
 
-        // Проверяем, что в левой руке была наша уникальная ракета
         ItemStack offHand = player.getInventory().getItemInOffHand();
         if (offHand != null && offHand.getType() == Material.FIREWORK_ROCKET) {
             ItemMeta meta = offHand.getItemMeta();
             if (meta != null && meta.getPersistentDataContainer().has(hydraRocketKey, PersistentDataType.BYTE)) {
-                // Это наша ракета!
+                
                 FireworkMeta fwMeta = (FireworkMeta) meta;
-                fwMeta.clearEffects(); // Убираем стандартный салют
-                fwMeta.setPower(2); // Время полета
+                // НЕ очищаем эффекты полностью, чтобы взрыв сработал, но делаем его коротким
+                fwMeta.setPower(1);
                 firework.setFireworkMeta(fwMeta);
                 
                 firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
 
-                // Шлейф (частицы костра и огня душ)
                 new BukkitRunnable() {
                     @Override
                     public void run() {
@@ -238,19 +227,18 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                             return;
                         }
                         Location loc = firework.getLocation();
-                        loc.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, loc, 5, 0.2, 0.2, 0.2, 0.01);
+                        // Обычный огонь вместо синего
+                        loc.getWorld().spawnParticle(Particle.FLAME, loc, 5, 0.1, 0.1, 0.1, 0.05);
                         loc.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 2, 0.1, 0.1, 0.1, 0.01);
                     }
                 }.runTaskTimer(this, 0L, 1L);
 
-                // Тратим ракету
                 if (offHand.getAmount() > 1) offHand.setAmount(offHand.getAmount() - 1);
                 else player.getInventory().setItemInOffHand(null);
             }
         }
     }
 
-    // Взрыв ракеты
     @EventHandler
     public void onFireworkExplode(EntityExplodeEvent event) {
         if (!(event.getEntity() instanceof Firework firework)) return;
@@ -259,18 +247,17 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         Location loc = firework.getLocation();
         World world = loc.getWorld();
 
-        // Ломаем блоки (слабо)
+        // Разрушение блоков
         event.blockList().removeIf(block -> block.getType() == Material.BEDROCK || block.getType() == Material.OBSIDIAN);
         
-        // Сам взрыв с огнем (2.0f - сила)
+        // Взрыв
         world.createExplosion(loc, 2.0f, true, true); 
 
-        // Эффекты
-        world.spawnParticle(Particle.FIREWORK, loc, 1, 0, 0, 0, 0);
+        // Эффекты взрыва (без белых звезд)
+        world.spawnParticle(Particle.EXPLOSION, loc, 1, 0, 0, 0, 0); 
         world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 50, 1.5, 1.5, 1.5, 0.1);
         world.spawnParticle(Particle.FLAME, loc, 30, 1.0, 1.0, 1.0, 0.1);
 
-        // Звук динамита
         world.playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 2.0f, 0.8f);
 
         firework.remove();
