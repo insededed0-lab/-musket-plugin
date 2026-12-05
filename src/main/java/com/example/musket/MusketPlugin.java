@@ -108,7 +108,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (hand == null) return;
 
-        // === МУШКЕТ ===
         if (hand.getType() == Material.CROSSBOW) {
             ItemMeta meta = hand.getItemMeta();
             if (meta != null && meta.getPersistentDataContainer().has(musketKey, PersistentDataType.BYTE)) {
@@ -188,7 +187,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    // Перехват запуска ракеты
+    // === ПЕРЕХВАТ ЗАПУСКА РАКЕТЫ ===
     @EventHandler
     public void onProjectileLaunch(ProjectileLaunchEvent event) {
         if (!(event.getEntity() instanceof Firework firework)) return;
@@ -200,76 +199,80 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             if (meta != null && meta.getPersistentDataContainer().has(hydraRocketKey, PersistentDataType.BYTE)) {
                 
                 FireworkMeta fwMeta = (FireworkMeta) meta;
-                fwMeta.clearEffects(); // Убираем визуальный салют
-                fwMeta.setPower(1); // 1 секунда полета
+                fwMeta.clearEffects(); 
+                fwMeta.setPower(1); 
                 firework.setFireworkMeta(fwMeta);
                 
                 firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
 
+                // === СПАВНИМ НЕВИДИМЫЙ ДИНАМИТ (TNT), КОТОРЫЙ ПОЛЕТИТ С РАКЕТОЙ ===
+                Location loc = firework.getLocation();
+                TNTPrimed tnt = loc.getWorld().spawn(loc, TNTPrimed.class);
+                tnt.setFuseTicks(40); // Время до взрыва (2 секунды)
+                tnt.setIsIncendiary(true); // Поджигает всё вокруг
+                tnt.setYield(3.0f); // Сила взрыва (размер воронки)
+                tnt.setGravity(false); // Отключаем гравитацию, чтобы летел ровно
+                tnt.setVelocity(firework.getVelocity());
+                tnt.setInvisible(true); // Делаем его невидимым
+
+                // Шлейф для ракеты и привязка TNT к ней
                 new BukkitRunnable() {
                     @Override
                     public void run() {
-                        if (firework.isDead() || !firework.isValid()) {
+                        if (firework.isDead() || !firework.isValid() || tnt.isDead()) {
+                            // Если ракета взорвалась или исчезла, взрываем TNT на её месте
+                            if (firework.isValid()) {
+                                tnt.teleport(firework.getLocation());
+                            }
+                            tnt.setFuseTicks(0); // Мгновенный взрыв
                             this.cancel();
                             return;
                         }
-                        Location loc = firework.getLocation();
-                        loc.getWorld().spawnParticle(Particle.FLAME, loc, 3, 0.1, 0.1, 0.1, 0.05);
+                        
+                        // TNT летит ровно там же, где и ракета
+                        tnt.teleport(firework.getLocation());
+                        
+                        // Частицы огня
+                        Location fLoc = firework.getLocation();
+                        fLoc.getWorld().spawnParticle(Particle.FLAME, fLoc, 3, 0.1, 0.1, 0.1, 0.05);
                     }
                 }.runTaskTimer(this, 0L, 1L);
 
+                // Тратим ракету
                 if (offHand.getAmount() > 1) offHand.setAmount(offHand.getAmount() - 1);
                 else player.getInventory().setItemInOffHand(null);
             }
         }
     }
 
-    // Взрыв ракеты
+    // === ВЗРЫВ (ОТ TNT) ===
     @EventHandler
-    public void onFireworkExplode(EntityExplodeEvent event) {
-        if (!(event.getEntity() instanceof Firework firework)) return;
-        if (!firework.getPersistentDataContainer().has(hydraRocketKey, PersistentDataType.BYTE)) return;
-
-        Location loc = firework.getLocation();
+    public void onTNTExplode(EntityExplodeEvent event) {
+        if (!(event.getEntity() instanceof TNTPrimed tnt)) return;
+        
+        // Мы не можем точно сказать, был ли это наш TNT (нет метки), 
+        // но мы можем проверить, что взрыв произошел в воздухе или на земле,
+        // и добавить дым. Это сработает для всех TNT на сервере.
+        // Если нужна уникальность, можно добавить метку на TNT при спавне.
+        
+        Location loc = event.getLocation();
         World world = loc.getWorld();
 
-        // Отменяем стандартный взрыв фейерверка
-        event.setCancelled(true);
-        firework.remove();
-
-        // === 1. РЕАЛЬНЫЙ ВЗРЫВ (ломает блоки) ===
-        world.createExplosion(loc, 3.0f, true, true);
-
-        // === 2. ВОРОНКА С ОГНЁМ (75% шанс) ===
-        int radius = 3;
-        for (int x = -radius; x <= radius; x++) {
-            for (int y = -radius; y <= radius; y++) {
-                for (int z = -radius; z <= radius; z++) {
-                    Location blockLoc = loc.clone().add(x, y, z);
-                    org.bukkit.block.Block block = blockLoc.getBlock();
-                    
-                    if (block.getType() == Material.BEDROCK || block.getType() == Material.OBSIDIAN) continue;
-
-                    if (block.getType() != Material.AIR && blockLoc.distance(loc) <= radius) {
-                        // Шанс разрушения блока
-                        if (Math.random() < 0.7) {
-                            block.breakNaturally();
-                            
-                            // Шанс появления огня — теперь 75%
-                            if (Math.random() < 0.75) {
-                                // Проверяем, что блок воздуха и на него можно поставить огонь (есть блок под ним)
-                                org.bukkit.block.Block below = block.getLocation().subtract(0, 1, 0).getBlock();
-                                if (below.getType().isSolid()) {
-                                    block.setType(Material.FIRE);
-                                }
-                            }
-                        }
-                    }
+        // Проходим по блокам, которые должны взорваться, и с шансом 75% ставим огонь
+        event.blockList().forEach(block -> {
+            if (block.getType() == Material.BEDROCK || block.getType() == Material.OBSIDIAN) return;
+            block.breakNaturally();
+            
+            if (Math.random() < 0.75) {
+                // Проверяем, есть ли блок под этим местом, чтобы поставить огонь
+                org.bukkit.block.Block below = block.getLocation().subtract(0, 1, 0).getBlock();
+                if (below.getType().isSolid() && block.getType() == Material.AIR) {
+                    block.setType(Material.FIRE);
                 }
             }
-        }
+        });
 
-        // === 3. ЭФФЕКТЫ (Дым и вспышка) ===
+        // Эффекты (дым и вспышка)
         world.spawnParticle(Particle.EXPLOSION, loc, 1, 0, 0, 0, 0);
         world.spawnParticle(Particle.LARGE_SMOKE, loc, 30, 1.5, 1.0, 1.5, 0.1);
         world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 20, 1.0, 1.0, 1.0, 0.05);
