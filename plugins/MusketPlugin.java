@@ -113,7 +113,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         return true;
     }
 
-    @EventHandler
+       @EventHandler
     public void onInteract(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
 
@@ -121,15 +121,15 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (hand == null) return;
 
-        // === ЛОГИКА ДЛЯ МУШКЕТА ===
+        // === ЛОГИКА МУШКЕТА ===
         if (hand.getType() == Material.CROSSBOW) {
             ItemMeta meta = hand.getItemMeta();
             if (meta != null && meta.getPersistentDataContainer().has(musketKey, PersistentDataType.BYTE)) {
-                
                 ItemStack offHand = player.getInventory().getItemInOffHand();
                 byte powderLoaded = meta.getPersistentDataContainer().getOrDefault(powderKey, PersistentDataType.BYTE, (byte) 0);
                 byte bulletLoaded = meta.getPersistentDataContainer().getOrDefault(bulletKey, PersistentDataType.BYTE, (byte) 0);
 
+                // Зарядка пороха
                 if (offHand != null && offHand.getType() == Material.GUNPOWDER && powderLoaded == 0) {
                     meta.getPersistentDataContainer().set(powderKey, PersistentDataType.BYTE, (byte) 1);
                     hand.setItemMeta(meta);
@@ -140,6 +140,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                     return;
                 }
 
+                // Зарядка пули
                 if (offHand != null && offHand.getType() == Material.IRON_NUGGET && powderLoaded == 1 && bulletLoaded == 0) {
                     meta.getPersistentDataContainer().set(bulletKey, PersistentDataType.BYTE, (byte) 1);
                     hand.setItemMeta(meta);
@@ -156,6 +157,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                     return;
                 }
 
+                // Выстрел мушкета
                 Long reloadEnd = reloadMap.get(player.getUniqueId());
                 if (reloadEnd != null && System.currentTimeMillis() < reloadEnd) {
                     player.sendActionBar(Component.text("⏳ Перезарядка...", NamedTextColor.RED));
@@ -198,6 +200,52 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                         if (visualBullet.isValid()) visualBullet.remove();
                     }
                 }.runTaskLater(this, 40L);
+                return;
+            }
+
+            // === ЛОГИКА ОБЫЧНОГО АРБАЛЕТА С РАКЕТОЙ ===
+            ItemStack offHand = player.getInventory().getItemInOffHand();
+            if (offHand != null && offHand.getType() == Material.FIREWORK_ROCKET) {
+                ItemMeta offMeta = offHand.getItemMeta();
+                if (offMeta != null && offMeta.getPersistentDataContainer().has(hydraRocketKey, PersistentDataType.BYTE)) {
+                    // Отменяем обычный выстрел
+                    event.setCancelled(true);
+
+                    // Запускаем ракету вручную
+                    Location eye = player.getEyeLocation();
+                    Vector direction = eye.getDirection().clone();
+
+                    Firework firework = player.getWorld().spawn(eye, Firework.class);
+                    firework.setVelocity(direction.multiply(3.0)); // Скорость полёта ракеты
+                    firework.setGravity(false); // Ракета летит прямо (или true для баллистики, но у нас взрыв по хиту)
+
+                    FireworkMeta fwMeta = (FireworkMeta) offHand.getItemMeta();
+                    fwMeta.clearEffects();
+                    fwMeta.setPower(1);
+                    firework.setFireworkMeta(fwMeta);
+
+                    firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
+
+                    // Шлейф
+                    new BukkitRunnable() {
+                        @Override
+                        public void run() {
+                            if (firework.isDead() || !firework.isValid()) {
+                                this.cancel();
+                                return;
+                            }
+                            Location loc = firework.getLocation();
+                            loc.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 2, 0.05, 0.05, 0.05, 0.01);
+                            loc.getWorld().spawnParticle(Particle.FLAME, loc, 3, 0.05, 0.05, 0.05, 0.02);
+                        }
+                    }.runTaskTimer(this, 0L, 1L);
+
+                    // Тратим ракету
+                    if (offHand.getAmount() > 1) offHand.setAmount(offHand.getAmount() - 1);
+                    else player.getInventory().setItemInOffHand(null);
+
+                    player.playSound(eye, Sound.ITEM_CROSSBOW_SHOOT, 1.0f, 1.0f);
+                }
             }
         }
     }
