@@ -1,4 +1,4 @@
-package com.example.musket;
+  package com.example.musket;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -6,6 +6,7 @@ import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.*;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -13,7 +14,6 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.CrossbowMeta;
 import org.bukkit.inventory.meta.FireworkMeta;
@@ -30,27 +30,22 @@ import java.util.UUID;
 public class MusketPlugin extends JavaPlugin implements Listener {
 
     private NamespacedKey musketKey;
-    private NamespacedKey ak47Key;
     private NamespacedKey powderKey;
     private NamespacedKey bulletKey;
     private NamespacedKey hydraRocketKey;
+    private NamespacedKey launcherKey;
     
     private final Map<UUID, Long> reloadMap = new HashMap<>();
-    private final Map<UUID, Boolean> isShooting = new HashMap<>();
-    private final Map<UUID, Long> akReloadMap = new HashMap<>();
-    private final Map<UUID, Integer> akAmmo = new HashMap<>();
 
     private static final long RELOAD_MS = 3000L;
-    private static final int AK_MAGAZINE_SIZE = 30;
-    private static final long AK_FIRE_RATE = 100L;
 
     @Override
     public void onEnable() {
         musketKey = new NamespacedKey(this, "is_musket");
-        ak47Key = new NamespacedKey(this, "is_ak47");
         powderKey = new NamespacedKey(this, "musket_powder");
         bulletKey = new NamespacedKey(this, "musket_bullet");
         hydraRocketKey = new NamespacedKey(this, "hydra_rocket");
+        launcherKey = new NamespacedKey(this, "xwar_launcher");
 
         getServer().getPluginManager().registerEvents(this, this);
 
@@ -71,20 +66,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                             p.sendActionBar(Component.text("⟳ Перезарядка: " + String.format("%.1f", left / 1000.0) + "с", NamedTextColor.YELLOW));
                         }
                     }
-                    
-                    Long akEnd = akReloadMap.get(uuid);
-                    if (akEnd != null) {
-                        long left = akEnd - now;
-                        if (left <= 0) {
-                            akReloadMap.remove(uuid);
-                            akAmmo.put(uuid, AK_MAGAZINE_SIZE);
-                            p.sendActionBar(Component.text("✔ АК-47 перезаряжен!", NamedTextColor.GREEN));
-                        } else {
-                            p.sendActionBar(Component.text("⟳ Перезарядка АК: " + String.format("%.1f", left / 1000.0) + "с", NamedTextColor.YELLOW));
-                        }
-                    } else if (akAmmo.containsKey(uuid)) {
-                        p.sendActionBar(Component.text("🔫 Патроны: " + akAmmo.get(uuid) + " / " + AK_MAGAZINE_SIZE, NamedTextColor.GOLD));
-                    }
                 }
             }
         }.runTaskTimer(this, 0L, 2L);
@@ -94,6 +75,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) return true;
 
+        // /musket
         if (label.equalsIgnoreCase("musket")) {
             if (!player.hasPermission("musket.give")) return true;
             ItemStack musket = new ItemStack(Material.CROSSBOW);
@@ -106,18 +88,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             return true;
         }
 
-        if (label.equalsIgnoreCase("ak47")) {
-            if (!player.hasPermission("musket.give")) return true;
-            ItemStack ak = new ItemStack(Material.CROSSBOW);
-            CrossbowMeta meta = (CrossbowMeta) ak.getItemMeta();
-            meta.displayName(Component.text("АК-47", NamedTextColor.DARK_GRAY).decoration(TextDecoration.ITALIC, false));
-            meta.setItemModel(new NamespacedKey("musket", "ak47")); 
-            meta.getPersistentDataContainer().set(ak47Key, PersistentDataType.BYTE, (byte) 1);
-            ak.setItemMeta(meta);
-            player.getInventory().addItem(ak);
-            return true;
-        }
-
+        // /hydra (выдает только ракету)
         if (label.equalsIgnoreCase("hydra")) {
             if (!player.hasPermission("musket.hydra")) return true;
             ItemStack rocket = new ItemStack(Material.FIREWORK_ROCKET);
@@ -129,6 +100,30 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             meta.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
             rocket.setItemMeta(meta);
             player.getInventory().addItem(rocket);
+            return true;
+        }
+
+        // /xmira (выдает ПУСКОВУЮ УСТАНОВКУ)
+        if (label.equalsIgnoreCase("xmira")) {
+            if (!player.hasPermission("musket.give")) return true;
+            ItemStack launcher = new ItemStack(Material.CROSSBOW);
+            CrossbowMeta meta = (CrossbowMeta) launcher.getItemMeta();
+            
+            // Имя как на скрине
+            meta.displayName(Component.text("Пусковая установка XWAR-70", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
+            meta.setItemModel(new NamespacedKey("musket", "xwar_launcher")); 
+            meta.getPersistentDataContainer().set(launcherKey, PersistentDataType.BYTE, (byte) 1);
+            
+            // ДОБАВЛЯЕМ АБСОЛЮТНО ВСЕ ЧАРЫ ДЛЯ АРБАЛЕТА НА 255 УРОВЕНЬ
+            meta.addEnchant(Enchantment.POWER, 255, true);
+            meta.addEnchant(Enchantment.PUNCH, 255, true);
+            meta.addEnchant(Enchantment.QUICK_CHARGE, 255, true);
+            meta.addEnchant(Enchantment.UNBREAKING, 255, true);
+            meta.addEnchant(Enchantment.MENDING, 255, true);
+            meta.addEnchant(Enchantment.VANISHING_CURSE, 255, true); // Чтобы не выпадала
+            
+            launcher.setItemMeta(meta);
+            player.getInventory().addItem(launcher);
             return true;
         }
 
@@ -146,6 +141,59 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         if (hand.getType() == Material.CROSSBOW) {
             ItemMeta meta = hand.getItemMeta();
             if (meta == null) return;
+
+            // ================= ПУСКОВАЯ УСТАНОВКА XWAR-70 =================
+            if (meta.getPersistentDataContainer().has(launcherKey, PersistentDataType.BYTE)) {
+                event.setCancelled(true); // Отменяем стандартный выстрел
+                
+                ItemStack offHand = player.getInventory().getItemInOffHand();
+                if (offHand != null && offHand.getType() == Material.FIREWORK_ROCKET) {
+                    ItemMeta offMeta = offHand.getItemMeta();
+                    if (offMeta != null && offMeta.getPersistentDataContainer().has(hydraRocketKey, PersistentDataType.BYTE)) {
+                        
+                        Location eye = player.getEyeLocation();
+                        Vector direction = eye.getDirection().clone();
+                        // Спавним ракету на 3 блока впереди, чтобы не задевало игрока
+                        Location spawnLoc = eye.clone().add(direction.clone().multiply(3.0));
+
+                        Firework firework = player.getWorld().spawn(spawnLoc, Firework.class);
+                        firework.setVelocity(direction.multiply(3.0)); 
+                        firework.setGravity(true); 
+
+                        FireworkMeta fwMeta = (FireworkMeta) offHand.getItemMeta();
+                        fwMeta.clearEffects();
+                        fwMeta.setPower(2); 
+                        firework.setFireworkMeta(fwMeta);
+
+                        firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
+
+                        // Шлейф
+                        new BukkitRunnable() {
+                            @Override
+                            public void run() {
+                                if (firework.isDead() || !firework.isValid()) {
+                                    this.cancel();
+                                    return;
+                                }
+                                Location loc = firework.getLocation();
+                                loc.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 2, 0.05, 0.05, 0.05, 0.01);
+                                loc.getWorld().spawnParticle(Particle.FLAME, loc, 3, 0.05, 0.05, 0.05, 0.02);
+                            }
+                        }.runTaskTimer(this, 0L, 1L);
+
+                        // Тратим ракету
+                        if (offHand.getAmount() > 1) offHand.setAmount(offHand.getAmount() - 1);
+                        else player.getInventory().setItemInOffHand(null);
+
+                        player.playSound(eye, Sound.ITEM_CROSSBOW_SHOOT, 1.0f, 1.0f);
+                    } else {
+                        player.sendActionBar(Component.text("⚠ В левой руке должна быть Ракета Hydra 70!", NamedTextColor.RED));
+                    }
+                } else {
+                    player.sendActionBar(Component.text("⚠ В левой руке должна быть Ракета Hydra 70!", NamedTextColor.RED));
+                }
+                return;
+            }
 
             // ================= МУШКЕТ =================
             if (meta.getPersistentDataContainer().has(musketKey, PersistentDataType.BYTE)) {
@@ -216,141 +264,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                 }.runTaskLater(this, 40L);
                 return;
             }
-
-            // ================= АК-47 =================
-            if (meta.getPersistentDataContainer().has(ak47Key, PersistentDataType.BYTE)) {
-                event.setCancelled(true);
-                UUID uuid = player.getUniqueId();
-
-                if (akReloadMap.containsKey(uuid)) return;
-
-                int currentAmmo = akAmmo.getOrDefault(uuid, 0);
-                if (currentAmmo <= 0) {
-                    ItemStack offHand = player.getInventory().getItemInOffHand();
-                    if (offHand != null && offHand.getType() == Material.GUNPOWDER && offHand.getAmount() >= 1) {
-                        offHand.setAmount(offHand.getAmount() - 1);
-                        akReloadMap.put(uuid, System.currentTimeMillis() + 2000L);
-                        player.playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_START, 1.0f, 1.0f);
-                    } else {
-                        player.sendActionBar(Component.text("⚠ Нет патронов (порох)", NamedTextColor.RED));
-                    }
-                    return;
-                }
-
-                if (isShooting.getOrDefault(uuid, false)) return;
-                isShooting.put(uuid, true);
-
-                new BukkitRunnable() {
-                    @Override
-                    public void run() {
-                        if (!player.isOnline() || player.getInventory().getItemInMainHand().getType() != Material.CROSSBOW 
-                                || !player.getInventory().getItemInMainHand().getItemMeta().getPersistentDataContainer().has(ak47Key, PersistentDataType.BYTE)
-                                || !isShooting.getOrDefault(uuid, false)) {
-                            isShooting.put(uuid, false);
-                            this.cancel();
-                            return;
-                        }
-
-                        int ammo = akAmmo.getOrDefault(uuid, 0);
-                        if (ammo <= 0) {
-                            isShooting.put(uuid, false);
-                            this.cancel();
-                            ItemStack offHand = player.getInventory().getItemInOffHand();
-                            if (offHand != null && offHand.getType() == Material.GUNPOWDER && offHand.getAmount() >= 1) {
-                                offHand.setAmount(offHand.getAmount() - 1);
-                                akReloadMap.put(uuid, System.currentTimeMillis() + 2000L);
-                                player.playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_START, 1.0f, 1.0f);
-                            }
-                            return;
-                        }
-
-                        akAmmo.put(uuid, ammo - 1);
-                        Location eye = player.getEyeLocation();
-                        Vector direction = eye.getDirection().clone();
-                        direction.add(new Vector((Math.random() - 0.5) * 0.05, (Math.random() - 0.5) * 0.05, (Math.random() - 0.5) * 0.05));
-
-                        Snowball bullet = player.launchProjectile(Snowball.class);
-                        bullet.setVelocity(direction.multiply(5.0));
-                        bullet.setGravity(false);
-                        bullet.getPersistentDataContainer().set(bulletKey, PersistentDataType.BYTE, (byte) 1);
-
-                        ArmorStand visualBullet = player.getWorld().spawn(eye.clone().add(direction.clone().multiply(1.0)), ArmorStand.class, stand -> {
-                            stand.setInvisible(true); stand.setMarker(true); stand.setGravity(false); stand.setInvulnerable(true);
-                            stand.getEquipment().setItemInMainHand(new ItemStack(Material.IRON_NUGGET));
-                        });
-                        visualBullet.setVelocity(direction.multiply(5.0));
-                        new BukkitRunnable() { @Override public void run() { if (visualBullet.isValid()) visualBullet.remove(); } }.runTaskLater(MusketPlugin.this, 20L);
-
-                        Location fx = eye.clone().add(direction.clone().multiply(1.5));
-                        player.getWorld().spawnParticle(Particle.SMOKE, fx, 2, 0.05, 0.05, 0.05, 0.01);
-                        player.getWorld().spawnParticle(Particle.FLAME, fx, 1, 0.05, 0.05, 0.05, 0.01);
-                        player.getWorld().playSound(eye, Sound.ENTITY_GENERIC_EXPLODE, 0.5f, 1.5f);
-                    }
-                }.runTaskTimer(this, 0L, AK_FIRE_RATE);
-                return;
-            }
-
-            // ================= РАКЕТА HYDRA =================
-            // Мы проверяем, есть ли ракета в ЛЕВОЙ руке. Если есть — запускаем.
-            ItemStack offHand = player.getInventory().getItemInOffHand();
-            if (offHand != null && offHand.getType() == Material.FIREWORK_ROCKET) {
-                ItemMeta offMeta = offHand.getItemMeta();
-                if (offMeta != null && offMeta.getPersistentDataContainer().has(hydraRocketKey, PersistentDataType.BYTE)) {
-                    
-                    // Отменяем стандартную зарядку арбалета
-                    event.setCancelled(true);
-
-                    Location eye = player.getEyeLocation();
-                    Vector direction = eye.getDirection().clone();
-                    
-                    // Спавним ракету на 3 блока впереди, чтобы она не задевала игрока
-                    Location spawnLoc = eye.clone().add(direction.clone().multiply(3.0));
-
-                    Firework firework = player.getWorld().spawn(spawnLoc, Firework.class);
-                    firework.setVelocity(direction.multiply(3.0)); 
-                    firework.setGravity(true); 
-
-                    FireworkMeta fwMeta = (FireworkMeta) offHand.getItemMeta();
-                    fwMeta.clearEffects();
-                    fwMeta.setPower(2); 
-                    firework.setFireworkMeta(fwMeta);
-
-                    firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
-
-                    // Шлейф
-                    new BukkitRunnable() {
-                        @Override
-                        public void run() {
-                            if (firework.isDead() || !firework.isValid()) {
-                                this.cancel();
-                                return;
-                            }
-                            Location loc = firework.getLocation();
-                            loc.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 2, 0.05, 0.05, 0.05, 0.01);
-                            loc.getWorld().spawnParticle(Particle.FLAME, loc, 3, 0.05, 0.05, 0.05, 0.02);
-                        }
-                    }.runTaskTimer(this, 0L, 1L);
-
-                    // Тратим ракету
-                    if (offHand.getAmount() > 1) offHand.setAmount(offHand.getAmount() - 1);
-                    else player.getInventory().setItemInOffHand(null);
-
-                    player.playSound(eye, Sound.ITEM_CROSSBOW_SHOOT, 1.0f, 1.0f);
-                    return;
-                }
-            }
         }
-    }
-
-    @EventHandler
-    public void onInteractRelease(PlayerInteractEvent event) {
-        if (event.getAction() != Action.LEFT_CLICK_AIR && event.getAction() != Action.LEFT_CLICK_BLOCK) return;
-        isShooting.put(event.getPlayer().getUniqueId(), false);
-    }
-
-    @EventHandler
-    public void onItemSwitch(PlayerItemHeldEvent event) {
-        isShooting.put(event.getPlayer().getUniqueId(), false);
     }
 
     // === ВЗРЫВ РАКЕТЫ ===
@@ -363,10 +277,8 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         World world = loc.getWorld();
         firework.remove();
 
-        // Взрыв силой 1.0
         world.createExplosion(loc, 1.0f, false, true);
 
-        // Поджог
         int radius = 1;
         for (int x = -radius; x <= radius; x++) {
             for (int y = -radius; y <= radius; y++) {
@@ -382,7 +294,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             }
         }
 
-        // Эффекты дыма
         world.spawnParticle(Particle.EXPLOSION, loc, 1, 0, 0, 0, 0);
         new BukkitRunnable() {
             int ticks = 0;
