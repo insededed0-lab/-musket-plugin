@@ -111,8 +111,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             
             meta.displayName(Component.text("Пусковая установка XWAR-70", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
             
-            // Модель для установки УБРАНА, она будет как обычный арбалет
-            
+            // ТУТ НЕТ МОДЕЛИ, ЗНАЧИТ БУДЕТ СТАНДАРТНЫЙ АРБАЛЕТ
             meta.getPersistentDataContainer().set(launcherKey, PersistentDataType.BYTE, (byte) 1);
             
             meta.addEnchant(Enchantment.POWER, 255, true);
