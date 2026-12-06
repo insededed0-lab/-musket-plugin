@@ -110,8 +110,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             CrossbowMeta meta = (CrossbowMeta) launcher.getItemMeta();
             
             meta.displayName(Component.text("Пусковая установка XWAR-70", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
-            
-            // ТУТ НЕТ МОДЕЛИ, ЗНАЧИТ БУДЕТ СТАНДАРТНЫЙ АРБАЛЕТ
+            // У установки модели НЕТ, значит будет выглядеть как обычный арбалет
             meta.getPersistentDataContainer().set(launcherKey, PersistentDataType.BYTE, (byte) 1);
             
             meta.addEnchant(Enchantment.POWER, 255, true);
@@ -317,6 +316,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         world.playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 3.0f, 0.8f);
     }
 
+    // === УРОН ОТ ПУЛИ (МУШКЕТ) ===
     @EventHandler
     public void onSnowballHit(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Snowball snowball)) return;
