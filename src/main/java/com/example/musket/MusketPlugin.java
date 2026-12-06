@@ -75,27 +75,26 @@ public class MusketPlugin extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) return true;
 
+        // ================= /MUSKET =================
         if (label.equalsIgnoreCase("musket")) {
             if (!player.hasPermission("musket.give")) return true;
             ItemStack musket = new ItemStack(Material.CROSSBOW);
             CrossbowMeta meta = (CrossbowMeta) musket.getItemMeta();
             meta.displayName(Component.text("Кремнёвый мушкет", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
-            meta.setItemModel(new NamespacedKey("musket", "flint_musket"));
+            // Модель убрана — будет обычный арбалет
             meta.getPersistentDataContainer().set(musketKey, PersistentDataType.BYTE, (byte) 1);
             musket.setItemMeta(meta);
             player.getInventory().addItem(musket);
             return true;
         }
 
+        // ================= /HYDRA =================
         if (label.equalsIgnoreCase("hydra")) {
             if (!player.hasPermission("musket.hydra")) return true;
             ItemStack rocket = new ItemStack(Material.FIREWORK_ROCKET);
             FireworkMeta meta = (FireworkMeta) rocket.getItemMeta();
             meta.displayName(Component.text("Ракета Hydra 70", NamedTextColor.DARK_RED).decoration(TextDecoration.ITALIC, false));
-            
-            // ВОЗВРАЩАЕМ ТЕКСТУРУ РАКЕТЕ
-            meta.setItemModel(new NamespacedKey("musket", "hydra_rocket"));
-            
+            // Модель убрана — будет обычный фейерверк
             FireworkEffect effect = FireworkEffect.builder().withColor(Color.RED).with(FireworkEffect.Type.BALL).build();
             meta.addEffect(effect);
             meta.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
@@ -104,13 +103,14 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             return true;
         }
 
+        // ================= /XMIRA =================
         if (label.equalsIgnoreCase("xmira")) {
             if (!player.hasPermission("musket.give")) return true;
             ItemStack launcher = new ItemStack(Material.CROSSBOW);
             CrossbowMeta meta = (CrossbowMeta) launcher.getItemMeta();
             
             meta.displayName(Component.text("Пусковая установка XWAR-70", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
-            // У установки модели НЕТ, значит будет выглядеть как обычный арбалет
+            // Модель убрана — будет обычный арбалет
             meta.getPersistentDataContainer().set(launcherKey, PersistentDataType.BYTE, (byte) 1);
             
             meta.addEnchant(Enchantment.POWER, 255, true);
@@ -316,11 +316,12 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         world.playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 3.0f, 0.8f);
     }
 
-    // === УРОН ОТ ПУЛИ (МУШКЕТ) ===
+    // === УРОН ОТ ПУЛИ МУШКЕТА ===
     @EventHandler
     public void onSnowballHit(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Snowball snowball)) return;
         if (!snowball.getPersistentDataContainer().has(bulletKey, PersistentDataType.BYTE)) return;
+        
         if (event.getEntity() instanceof LivingEntity living) {
             event.setDamage(14.0);
             living.getWorld().playSound(living.getLocation(), Sound.ENTITY_PLAYER_HURT, 1.5f, 0.7f);
