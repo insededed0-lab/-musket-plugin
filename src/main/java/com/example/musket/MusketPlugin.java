@@ -1,4 +1,4 @@
-  package com.example.musket;
+package com.example.musket;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -75,7 +75,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) return true;
 
-        // /musket
         if (label.equalsIgnoreCase("musket")) {
             if (!player.hasPermission("musket.give")) return true;
             ItemStack musket = new ItemStack(Material.CROSSBOW);
@@ -88,7 +87,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /hydra (выдает только ракету)
         if (label.equalsIgnoreCase("hydra")) {
             if (!player.hasPermission("musket.hydra")) return true;
             ItemStack rocket = new ItemStack(Material.FIREWORK_ROCKET);
@@ -103,24 +101,21 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /xmira (выдает ПУСКОВУЮ УСТАНОВКУ)
         if (label.equalsIgnoreCase("xmira")) {
             if (!player.hasPermission("musket.give")) return true;
             ItemStack launcher = new ItemStack(Material.CROSSBOW);
             CrossbowMeta meta = (CrossbowMeta) launcher.getItemMeta();
             
-            // Имя как на скрине
             meta.displayName(Component.text("Пусковая установка XWAR-70", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
-            meta.setItemModel(new NamespacedKey("musket", "xwar_launcher")); 
             meta.getPersistentDataContainer().set(launcherKey, PersistentDataType.BYTE, (byte) 1);
             
-            // ДОБАВЛЯЕМ АБСОЛЮТНО ВСЕ ЧАРЫ ДЛЯ АРБАЛЕТА НА 255 УРОВЕНЬ
+            // Добавляем чары
             meta.addEnchant(Enchantment.POWER, 255, true);
             meta.addEnchant(Enchantment.PUNCH, 255, true);
             meta.addEnchant(Enchantment.QUICK_CHARGE, 255, true);
             meta.addEnchant(Enchantment.UNBREAKING, 255, true);
             meta.addEnchant(Enchantment.MENDING, 255, true);
-            meta.addEnchant(Enchantment.VANISHING_CURSE, 255, true); // Чтобы не выпадала
+            meta.addEnchant(Enchantment.VANISHING_CURSE, 255, true);
             
             launcher.setItemMeta(meta);
             player.getInventory().addItem(launcher);
@@ -144,7 +139,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
 
             // ================= ПУСКОВАЯ УСТАНОВКА XWAR-70 =================
             if (meta.getPersistentDataContainer().has(launcherKey, PersistentDataType.BYTE)) {
-                event.setCancelled(true); // Отменяем стандартный выстрел
+                event.setCancelled(true);
                 
                 ItemStack offHand = player.getInventory().getItemInOffHand();
                 if (offHand != null && offHand.getType() == Material.FIREWORK_ROCKET) {
@@ -153,12 +148,11 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                         
                         Location eye = player.getEyeLocation();
                         Vector direction = eye.getDirection().clone();
-                        // Спавним ракету на 3 блока впереди, чтобы не задевало игрока
-                        Location spawnLoc = eye.clone().add(direction.clone().multiply(3.0));
+                        Location spawnLoc = eye.clone().add(direction.clone().multiply(2.0));
 
                         Firework firework = player.getWorld().spawn(spawnLoc, Firework.class);
-                        firework.setVelocity(direction.multiply(3.0)); 
-                        firework.setGravity(true); 
+                        firework.setVelocity(direction.multiply(4.0)); 
+                        firework.setGravity(false); 
 
                         FireworkMeta fwMeta = (FireworkMeta) offHand.getItemMeta();
                         fwMeta.clearEffects();
@@ -167,7 +161,6 @@ public class MusketPlugin extends JavaPlugin implements Listener {
 
                         firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
 
-                        // Шлейф
                         new BukkitRunnable() {
                             @Override
                             public void run() {
@@ -181,16 +174,15 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                             }
                         }.runTaskTimer(this, 0L, 1L);
 
-                        // Тратим ракету
                         if (offHand.getAmount() > 1) offHand.setAmount(offHand.getAmount() - 1);
                         else player.getInventory().setItemInOffHand(null);
 
                         player.playSound(eye, Sound.ITEM_CROSSBOW_SHOOT, 1.0f, 1.0f);
                     } else {
-                        player.sendActionBar(Component.text("⚠ В левой руке должна быть Ракета Hydra 70!", NamedTextColor.RED));
+                        player.sendActionBar(Component.text("⚠ Нужна Ракета Hydra 70!", NamedTextColor.RED));
                     }
                 } else {
-                    player.sendActionBar(Component.text("⚠ В левой руке должна быть Ракета Hydra 70!", NamedTextColor.RED));
+                    player.sendActionBar(Component.text("⚠ Нужна Ракета Hydra 70!", NamedTextColor.RED));
                 }
                 return;
             }
@@ -277,18 +269,25 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         World world = loc.getWorld();
         firework.remove();
 
-        world.createExplosion(loc, 1.0f, false, true);
+        world.createExplosion(loc, 1.5f, false, true);
 
-        int radius = 1;
+        int radius = 2;
         for (int x = -radius; x <= radius; x++) {
             for (int y = -radius; y <= radius; y++) {
                 for (int z = -radius; z <= radius; z++) {
                     Location blockLoc = loc.clone().add(x, y, z);
                     org.bukkit.block.Block block = blockLoc.getBlock();
                     if (block.getType() == Material.BEDROCK || block.getType() == Material.OBSIDIAN) continue;
-                    if (block.getType() == Material.AIR && blockLoc.distance(loc) <= radius) {
-                        org.bukkit.block.Block below = block.getLocation().subtract(0, 1, 0).getBlock();
-                        if (below.getType().isSolid() && Math.random() < 0.75) block.setType(Material.FIRE);
+                    if (blockLoc.distance(loc) <= radius) {
+                        if (Math.random() < 0.8) {
+                            block.breakNaturally();
+                            if (block.getType() == Material.AIR) {
+                                org.bukkit.block.Block below = block.getLocation().subtract(0, 1, 0).getBlock();
+                                if (below.getType().isSolid() && Math.random() < 0.75) {
+                                    block.setType(Material.FIRE);
+                                }
+                            }
+                        }
                     }
                 }
             }
