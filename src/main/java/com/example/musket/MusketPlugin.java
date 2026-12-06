@@ -12,7 +12,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
-import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.inventory.ItemStack;
@@ -291,55 +290,53 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                 return;
             }
 
-            // ================= РАКЕТА HYDRA (ЗАРЯДКА) =================
+            // ================= РАКЕТА HYDRA (ЗАПУСК) =================
             ItemStack offHand = player.getInventory().getItemInOffHand();
             if (offHand != null && offHand.getType() == Material.FIREWORK_ROCKET) {
                 ItemMeta offMeta = offHand.getItemMeta();
                 if (offMeta != null && offMeta.getPersistentDataContainer().has(hydraRocketKey, PersistentDataType.BYTE)) {
-                    // Разрешаем игре зарядить ракету в арбалет
-                    // Мы не отменяем event, чтобы арбалет зарядился
-                    // Но мы должны убедиться, что это наша ракета
-                    // А в событии ProjectileLaunchEvent мы её перехватим и сделаем крутой
-                }
-            }
-        }
-    }
+                    
+                    // Отменяем стандартную зарядку арбалета
+                    event.setCancelled(true);
 
-    // === ПЕРЕХВАТ ЗАПУСКА РАКЕТЫ ===
-    @EventHandler
-    public void onProjectileLaunch(ProjectileLaunchEvent event) {
-        if (!(event.getEntity() instanceof Firework firework)) return;
-        if (!(firework.getShooter() instanceof Player player)) return;
+                    Location eye = player.getEyeLocation();
+                    Vector direction = eye.getDirection().clone();
+                    
+                    // Спавним ракету на 2 блока впереди
+                    Location spawnLoc = eye.clone().add(direction.clone().multiply(2.0));
 
-        ItemStack offHand = player.getInventory().getItemInOffHand();
-        if (offHand != null && offHand.getType() == Material.FIREWORK_ROCKET) {
-            ItemMeta meta = offHand.getItemMeta();
-            if (meta != null && meta.getPersistentDataContainer().has(hydraRocketKey, PersistentDataType.BYTE)) {
-                // Это наша ракета! Меняем её свойства
-                FireworkMeta fwMeta = (FireworkMeta) meta;
-                fwMeta.clearEffects(); 
-                fwMeta.setPower(1); 
-                firework.setFireworkMeta(fwMeta);
-                
-                firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
+                    Firework firework = player.getWorld().spawn(spawnLoc, Firework.class);
+                    firework.setVelocity(direction.multiply(2.5)); 
+                    firework.setGravity(true); 
 
-                // Шлейф дыма и огня
-                new BukkitRunnable() {
-                    @Override
-                    public void run() {
-                        if (firework.isDead() || !firework.isValid()) {
-                            this.cancel();
-                            return;
+                    FireworkMeta fwMeta = (FireworkMeta) offHand.getItemMeta();
+                    fwMeta.clearEffects();
+                    fwMeta.setPower(2); // Увеличиваем время полета
+                    firework.setFireworkMeta(fwMeta);
+
+                    firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
+
+                    // Шлейф
+                    new BukkitRunnable() {
+                        @Override
+                        public void run() {
+                            if (firework.isDead() || !firework.isValid()) {
+                                this.cancel();
+                                return;
+                            }
+                            Location loc = firework.getLocation();
+                            loc.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 2, 0.05, 0.05, 0.05, 0.01);
+                            loc.getWorld().spawnParticle(Particle.FLAME, loc, 3, 0.05, 0.05, 0.05, 0.02);
                         }
-                        Location loc = firework.getLocation();
-                        loc.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 2, 0.05, 0.05, 0.05, 0.01);
-                        loc.getWorld().spawnParticle(Particle.FLAME, loc, 3, 0.05, 0.05, 0.05, 0.02);
-                    }
-                }.runTaskTimer(this, 0L, 1L);
+                    }.runTaskTimer(this, 0L, 1L);
 
-                // Тратим ракету (игра может сделать это сама, но мы подстрахуемся)
-                if (offHand.getAmount() > 1) offHand.setAmount(offHand.getAmount() - 1);
-                else player.getInventory().setItemInOffHand(null);
+                    // Тратим ракету
+                    if (offHand.getAmount() > 1) offHand.setAmount(offHand.getAmount() - 1);
+                    else player.getInventory().setItemInOffHand(null);
+
+                    player.playSound(eye, Sound.ITEM_CROSSBOW_SHOOT, 1.0f, 1.0f);
+                    return;
+                }
             }
         }
     }
@@ -365,8 +362,10 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         World world = loc.getWorld();
         firework.remove();
 
+        // Взрыв силой 1.0 (слабый)
         world.createExplosion(loc, 1.0f, false, true);
 
+        // Поджог с шансом 75%
         int radius = 1;
         for (int x = -radius; x <= radius; x++) {
             for (int y = -radius; y <= radius; y++) {
@@ -382,6 +381,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             }
         }
 
+        // Эффекты дыма (гриб)
         world.spawnParticle(Particle.EXPLOSION, loc, 1, 0, 0, 0, 0);
         new BukkitRunnable() {
             int ticks = 0;
