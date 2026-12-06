@@ -290,7 +290,8 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                 return;
             }
 
-            // ================= РАКЕТА HYDRA (ЗАПУСК) =================
+            // ================= РАКЕТА HYDRA =================
+            // Мы проверяем, есть ли ракета в ЛЕВОЙ руке. Если есть — запускаем.
             ItemStack offHand = player.getInventory().getItemInOffHand();
             if (offHand != null && offHand.getType() == Material.FIREWORK_ROCKET) {
                 ItemMeta offMeta = offHand.getItemMeta();
@@ -302,16 +303,16 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                     Location eye = player.getEyeLocation();
                     Vector direction = eye.getDirection().clone();
                     
-                    // Спавним ракету на 2 блока впереди
-                    Location spawnLoc = eye.clone().add(direction.clone().multiply(2.0));
+                    // Спавним ракету на 3 блока впереди, чтобы она не задевала игрока
+                    Location spawnLoc = eye.clone().add(direction.clone().multiply(3.0));
 
                     Firework firework = player.getWorld().spawn(spawnLoc, Firework.class);
-                    firework.setVelocity(direction.multiply(2.5)); 
+                    firework.setVelocity(direction.multiply(3.0)); 
                     firework.setGravity(true); 
 
                     FireworkMeta fwMeta = (FireworkMeta) offHand.getItemMeta();
                     fwMeta.clearEffects();
-                    fwMeta.setPower(2); // Увеличиваем время полета
+                    fwMeta.setPower(2); 
                     firework.setFireworkMeta(fwMeta);
 
                     firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
@@ -362,10 +363,10 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         World world = loc.getWorld();
         firework.remove();
 
-        // Взрыв силой 1.0 (слабый)
+        // Взрыв силой 1.0
         world.createExplosion(loc, 1.0f, false, true);
 
-        // Поджог с шансом 75%
+        // Поджог
         int radius = 1;
         for (int x = -radius; x <= radius; x++) {
             for (int y = -radius; y <= radius; y++) {
@@ -381,7 +382,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             }
         }
 
-        // Эффекты дыма (гриб)
+        // Эффекты дыма
         world.spawnParticle(Particle.EXPLOSION, loc, 1, 0, 0, 0, 0);
         new BukkitRunnable() {
             int ticks = 0;
