@@ -92,7 +92,10 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             ItemStack rocket = new ItemStack(Material.FIREWORK_ROCKET);
             FireworkMeta meta = (FireworkMeta) rocket.getItemMeta();
             meta.displayName(Component.text("Ракета Hydra 70", NamedTextColor.DARK_RED).decoration(TextDecoration.ITALIC, false));
+            
+            // ВОЗВРАЩАЕМ ТЕКСТУРУ РАКЕТЕ
             meta.setItemModel(new NamespacedKey("musket", "hydra_rocket"));
+            
             FireworkEffect effect = FireworkEffect.builder().withColor(Color.RED).with(FireworkEffect.Type.BALL).build();
             meta.addEffect(effect);
             meta.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
@@ -107,9 +110,11 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             CrossbowMeta meta = (CrossbowMeta) launcher.getItemMeta();
             
             meta.displayName(Component.text("Пусковая установка XWAR-70", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false));
+            
+            // Модель для установки УБРАНА, она будет как обычный арбалет
+            
             meta.getPersistentDataContainer().set(launcherKey, PersistentDataType.BYTE, (byte) 1);
             
-            // Добавляем чары
             meta.addEnchant(Enchantment.POWER, 255, true);
             meta.addEnchant(Enchantment.PUNCH, 255, true);
             meta.addEnchant(Enchantment.QUICK_CHARGE, 255, true);
