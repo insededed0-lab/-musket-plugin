@@ -12,6 +12,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.inventory.ItemStack;
@@ -147,6 +148,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
             ItemMeta meta = hand.getItemMeta();
             if (meta == null) return;
 
+            // ================= МУШКЕТ =================
             if (meta.getPersistentDataContainer().has(musketKey, PersistentDataType.BYTE)) {
                 ItemStack offHand = player.getInventory().getItemInOffHand();
                 byte powderLoaded = meta.getPersistentDataContainer().getOrDefault(powderKey, PersistentDataType.BYTE, (byte) 0);
@@ -216,6 +218,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                 return;
             }
 
+            // ================= АК-47 =================
             if (meta.getPersistentDataContainer().has(ak47Key, PersistentDataType.BYTE)) {
                 event.setCancelled(true);
                 UUID uuid = player.getUniqueId();
@@ -288,44 +291,55 @@ public class MusketPlugin extends JavaPlugin implements Listener {
                 return;
             }
 
+            // ================= РАКЕТА HYDRA (ЗАРЯДКА) =================
             ItemStack offHand = player.getInventory().getItemInOffHand();
             if (offHand != null && offHand.getType() == Material.FIREWORK_ROCKET) {
                 ItemMeta offMeta = offHand.getItemMeta();
                 if (offMeta != null && offMeta.getPersistentDataContainer().has(hydraRocketKey, PersistentDataType.BYTE)) {
-                    event.setCancelled(true);
-
-                    Location eye = player.getEyeLocation();
-                    Vector direction = eye.getDirection().clone();
-
-                    Firework firework = player.getWorld().spawn(eye, Firework.class);
-                    firework.setVelocity(direction.multiply(3.0));
-                    firework.setGravity(false);
-
-                    FireworkMeta fwMeta = (FireworkMeta) offHand.getItemMeta();
-                    fwMeta.clearEffects();
-                    fwMeta.setPower(1);
-                    firework.setFireworkMeta(fwMeta);
-
-                    firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
-
-                    new BukkitRunnable() {
-                        @Override
-                        public void run() {
-                            if (firework.isDead() || !firework.isValid()) {
-                                this.cancel();
-                                return;
-                            }
-                            Location loc = firework.getLocation();
-                            loc.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 2, 0.05, 0.05, 0.05, 0.01);
-                            loc.getWorld().spawnParticle(Particle.FLAME, loc, 3, 0.05, 0.05, 0.05, 0.02);
-                        }
-                    }.runTaskTimer(this, 0L, 1L);
-
-                    if (offHand.getAmount() > 1) offHand.setAmount(offHand.getAmount() - 1);
-                    else player.getInventory().setItemInOffHand(null);
-
-                    player.playSound(eye, Sound.ITEM_CROSSBOW_SHOOT, 1.0f, 1.0f);
+                    // Разрешаем игре зарядить ракету в арбалет
+                    // Мы не отменяем event, чтобы арбалет зарядился
+                    // Но мы должны убедиться, что это наша ракета
+                    // А в событии ProjectileLaunchEvent мы её перехватим и сделаем крутой
                 }
+            }
+        }
+    }
+
+    // === ПЕРЕХВАТ ЗАПУСКА РАКЕТЫ ===
+    @EventHandler
+    public void onProjectileLaunch(ProjectileLaunchEvent event) {
+        if (!(event.getEntity() instanceof Firework firework)) return;
+        if (!(firework.getShooter() instanceof Player player)) return;
+
+        ItemStack offHand = player.getInventory().getItemInOffHand();
+        if (offHand != null && offHand.getType() == Material.FIREWORK_ROCKET) {
+            ItemMeta meta = offHand.getItemMeta();
+            if (meta != null && meta.getPersistentDataContainer().has(hydraRocketKey, PersistentDataType.BYTE)) {
+                // Это наша ракета! Меняем её свойства
+                FireworkMeta fwMeta = (FireworkMeta) meta;
+                fwMeta.clearEffects(); 
+                fwMeta.setPower(1); 
+                firework.setFireworkMeta(fwMeta);
+                
+                firework.getPersistentDataContainer().set(hydraRocketKey, PersistentDataType.BYTE, (byte) 1);
+
+                // Шлейф дыма и огня
+                new BukkitRunnable() {
+                    @Override
+                    public void run() {
+                        if (firework.isDead() || !firework.isValid()) {
+                            this.cancel();
+                            return;
+                        }
+                        Location loc = firework.getLocation();
+                        loc.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 2, 0.05, 0.05, 0.05, 0.01);
+                        loc.getWorld().spawnParticle(Particle.FLAME, loc, 3, 0.05, 0.05, 0.05, 0.02);
+                    }
+                }.runTaskTimer(this, 0L, 1L);
+
+                // Тратим ракету (игра может сделать это сама, но мы подстрахуемся)
+                if (offHand.getAmount() > 1) offHand.setAmount(offHand.getAmount() - 1);
+                else player.getInventory().setItemInOffHand(null);
             }
         }
     }
@@ -341,6 +355,7 @@ public class MusketPlugin extends JavaPlugin implements Listener {
         isShooting.put(event.getPlayer().getUniqueId(), false);
     }
 
+    // === ВЗРЫВ РАКЕТЫ ===
     @EventHandler
     public void onRocketHit(ProjectileHitEvent event) {
         if (!(event.getEntity() instanceof Firework firework)) return;
